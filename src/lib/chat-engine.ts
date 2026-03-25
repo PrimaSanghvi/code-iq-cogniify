@@ -15,6 +15,17 @@
  */
 
 import type { UserRole } from "@/data/dashboard-data";
+
+/** UUID generator that works in non-secure contexts (HTTP on LAN IPs, etc.) */
+export function generateId(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return generateId();
+    }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+    });
+}
 import {
     users, teams, orgData, repositories, aiTools,
     teamToolUsage, formatNumber, productivityData, securityData,
@@ -286,7 +297,7 @@ export class ChatEngine {
     /** Running conversation summary for context memory */
     private conversationSummary: string = "";
 
-    constructor(baseUrl = "http://34.123.31.83:8080/completion", model = "qwen2.5:4b") {
+    constructor(baseUrl = "https://34.123.31.83:8080/completion", model = "qwen2.5:4b") {
         this.baseUrl = baseUrl;
         this.model = model;
     }
@@ -395,7 +406,7 @@ export class ChatEngine {
             else if (content.includes("💡") || content.includes("Insight")) category = "domain";
 
             const assistantMessage: ChatMessage = {
-                id: crypto.randomUUID(),
+                id: generateId(),
                 role: "assistant",
                 content: content || "I'm processing your request. Please try again.",
                 timestamp: new Date(),
@@ -436,7 +447,7 @@ export class ChatEngine {
             for (const [key, nav] of Object.entries(NAVIGATION_MAP)) {
                 if (q.includes(key)) {
                     return {
-                        id: crypto.randomUUID(),
+                        id: generateId(),
                         role: "assistant",
                         content: `📍 **Navigation:** You can find that on ${nav.description}. ➡️ Navigate to \`${nav.path}\` in the sidebar.`,
                         timestamp: new Date(),
@@ -445,7 +456,7 @@ export class ChatEngine {
                 }
             }
             return {
-                id: crypto.randomUUID(),
+                id: generateId(),
                 role: "assistant",
                 content: "📍 **Navigation:** Could you be more specific about what you're looking for? I can help you navigate to pages like **Overview**, **Code Breakdown**, **AI Tools**, **Merge Analytics**, **Teams**, **Leaderboard**, **Settings**, or **Glossary**.",
                 timestamp: new Date(),
@@ -457,7 +468,7 @@ export class ChatEngine {
         const outOfScopePatterns = ["weather", "recipe", "cook", "food", "movie", "music", "sport", "game", "politic", "stock market", "crypto", "bitcoin", "joke", "poem", "story", "novel", "fashion", "travel", "vacation", "holiday"];
         if (outOfScopePatterns.some(p => q.includes(p))) {
             return {
-                id: crypto.randomUUID(),
+                id: generateId(),
                 role: "assistant",
                 content: "🚫 **Out of Scope:** I'm Cogniify Code AI Assistant, focused exclusively on AI code intelligence analytics. This question falls outside my domain. Please ask me about your code metrics, AI tools, team performance, or dashboard navigation!",
                 timestamp: new Date(),
@@ -470,7 +481,7 @@ export class ChatEngine {
         if (role === "Admin") {
             if (q.includes("ai code") || q.includes("ai percentage") || q.includes("ai %") || q.includes("ai percent")) {
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** The organization-wide AI code percentage is **${orgData.aiCodePercent}%**. That means ${formatNumber(orgData.aiLoC)} lines were AI-generated and ${formatNumber(orgData.manualLoC)} lines (${(100 - orgData.aiCodePercent).toFixed(1)}%) were hand-crafted. The total LoC across the org is ${formatNumber(orgData.totalLoC)}.`,
                     timestamp: new Date(),
@@ -479,7 +490,7 @@ export class ChatEngine {
             }
             if (q.includes("how many developer") || q.includes("how many user") || q.includes("total developer")) {
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** There are **${orgData.totalDevelopers}** developers in the organization, of which **${orgData.activeAIUsers}** are active AI users (${orgData.aiAdoptionRate}% adoption rate).`,
                     timestamp: new Date(),
@@ -490,7 +501,7 @@ export class ChatEngine {
                 const sorted = [...teams].sort((a, b) => b.aiCodePercent - a.aiCodePercent);
                 const top3 = sorted.slice(0, 3).map((t, i) => `${i + 1}. **${t.name}** — ${t.aiCodePercent}% AI code`).join("\n");
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** Top 3 teams by AI code adoption:\n${top3}`,
                     timestamp: new Date(),
@@ -500,7 +511,7 @@ export class ChatEngine {
             if (q.includes("tool") || q.includes("claude") || q.includes("copilot") || q.includes("cursor") || q.includes("gemini") || q.includes("chatgpt")) {
                 const toolsList = aiTools.map(t => `• **${t.name}**: ${t.percentOfAI}% of AI code, merge rate ${t.mergeRate}%, ${t.activeUsers} users`).join("\n");
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** AI tool breakdown across the organization:\n${toolsList}`,
                     timestamp: new Date(),
@@ -509,7 +520,7 @@ export class ChatEngine {
             }
             if (q.includes("manual") || q.includes("hand")) {
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** Manual (hand-crafted) code accounts for **${(100 - orgData.aiCodePercent).toFixed(1)}%** of total code output — that's ${formatNumber(orgData.manualLoC)} lines written without AI assistance.`,
                     timestamp: new Date(),
@@ -523,12 +534,12 @@ export class ChatEngine {
             const team = teams.find(t => t.id === (teamId || "infra"));
             const teamMembers = users.filter(u => u.teamId === (teamId || "infra"));
             if (!team) {
-                return { id: crypto.randomUUID(), role: "assistant", content: "Team data not available.", timestamp: new Date(), category: "data" };
+                return { id: generateId(), role: "assistant", content: "Team data not available.", timestamp: new Date(), category: "data" };
             }
 
             if (q.includes("other team") || q.includes("organization") || q.includes("all teams") || q.includes("company")) {
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `🔒 **Access Restricted:** As a team manager, you only have access to **${team.name}** data. Organization-wide metrics are available to admin users only.`,
                     timestamp: new Date(),
@@ -541,7 +552,7 @@ export class ChatEngine {
                 const tTotal = teamMembers.reduce((a, u) => a + u.totalLoC, 0);
                 const tPct = ((tAiLoC / tTotal) * 100).toFixed(1);
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** Your team **${team.name}** has ${teamMembers.length} engineers. AI code is at **${tPct}%** (${formatNumber(tAiLoC)} AI LoC, ${formatNumber(tTotal - tAiLoC)} manual). Primary tool: ${team.primaryTool}.`,
                     timestamp: new Date(),
@@ -552,7 +563,7 @@ export class ChatEngine {
             if (q.includes("member") || q.includes("engineer") || q.includes("who")) {
                 const list = teamMembers.sort((a, b) => b.aiPercent - a.aiPercent).slice(0, 5).map((u, i) => `${i + 1}. **${u.name}** — ${u.aiPercent}% AI, ${u.role}`).join("\n");
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** Top members in ${team.name}:\n${list}`,
                     timestamp: new Date(),
@@ -567,7 +578,7 @@ export class ChatEngine {
 
             if (q.includes("other") || q.includes("team") || q.includes("organization") || q.includes("company") || q.includes("colleague")) {
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `🔒 **Access Restricted:** As a developer, you only have access to your own personal metrics. Team-wide and organization-wide data is restricted to managers and admins.`,
                     timestamp: new Date(),
@@ -577,7 +588,7 @@ export class ChatEngine {
 
             if (user && (q.includes("my") || q.includes("me") || q.includes("i ") || q.includes("stat") || q.includes("data") || q.includes("metric") || q.includes("ai %") || q.includes("performance"))) {
                 return {
-                    id: crypto.randomUUID(),
+                    id: generateId(),
                     role: "assistant",
                     content: `📊 **Data:** Here are your stats, **${user.name}**:\n• AI Code: **${user.aiPercent}%** | Manual: **${(100 - user.aiPercent).toFixed(1)}%**\n• Total LoC: ${formatNumber(user.totalLoC)} | Commits: ${user.commits}\n• Merge Rate: ${user.aiMergeRate}% | PR Success: ${user.prMergeRate}%\n• Rank: #${user.rank} of ${users.length} | Status: ${user.status}`,
                     timestamp: new Date(),
@@ -589,22 +600,22 @@ export class ChatEngine {
         // ─── Tier 3: Domain knowledge fallback ───
         if (q.includes("what is") || q.includes("define") || q.includes("explain") || q.includes("meaning") || q.includes("how does") || q.includes("what does")) {
             if (q.includes("merge rate")) {
-                return { id: crypto.randomUUID(), role: "assistant", content: "💡 **Insight:** **Merge Rate** is the percentage of AI-generated pull requests that get successfully merged into the main branch. A higher rate indicates the AI code is production-quality and passes code review standards.", timestamp: new Date(), category: "domain" };
+                return { id: generateId(), role: "assistant", content: "💡 **Insight:** **Merge Rate** is the percentage of AI-generated pull requests that get successfully merged into the main branch. A higher rate indicates the AI code is production-quality and passes code review standards.", timestamp: new Date(), category: "domain" };
             }
             if (q.includes("ai code") || q.includes("ai percentage")) {
-                return { id: crypto.randomUUID(), role: "assistant", content: "💡 **Insight:** **AI Code %** measures what fraction of total code output was generated using AI tools (like Copilot, Claude, Cursor, etc.) vs written manually by engineers. It's calculated as AI LoC ÷ Total LoC × 100.", timestamp: new Date(), category: "domain" };
+                return { id: generateId(), role: "assistant", content: "💡 **Insight:** **AI Code %** measures what fraction of total code output was generated using AI tools (like Copilot, Claude, Cursor, etc.) vs written manually by engineers. It's calculated as AI LoC ÷ Total LoC × 100.", timestamp: new Date(), category: "domain" };
             }
             if (q.includes("attribution")) {
-                return { id: crypto.randomUUID(), role: "assistant", content: "💡 **Insight:** **Code Attribution** is the process of determining whether a piece of code was AI-generated or human-written. Cogniify Code AI uses a combination of VCS webhook metadata analysis, heuristic patterns, and a local Ollama LLM inference engine for attribution.", timestamp: new Date(), category: "domain" };
+                return { id: generateId(), role: "assistant", content: "💡 **Insight:** **Code Attribution** is the process of determining whether a piece of code was AI-generated or human-written. Cogniify Code AI uses a combination of VCS webhook metadata analysis, heuristic patterns, and a local Ollama LLM inference engine for attribution.", timestamp: new Date(), category: "domain" };
             }
             if (q.includes("loc") || q.includes("lines of code")) {
-                return { id: crypto.randomUUID(), role: "assistant", content: "💡 **Insight:** **LoC (Lines of Code)** is the total number of lines of source code written. In Cogniify Code AI, this is broken down into AI-generated LoC and manually-written LoC to track developer productivity and AI adoption.", timestamp: new Date(), category: "domain" };
+                return { id: generateId(), role: "assistant", content: "💡 **Insight:** **LoC (Lines of Code)** is the total number of lines of source code written. In Cogniify Code AI, this is broken down into AI-generated LoC and manually-written LoC to track developer productivity and AI adoption.", timestamp: new Date(), category: "domain" };
             }
         }
 
         // Generic domain response
         return {
-            id: crypto.randomUUID(),
+            id: generateId(),
             role: "assistant",
             content: `💡 **Insight:** I'm **Cogniify Code AI Assistant** and I can help you with:\n• **Navigation** — "Where do I find merge analytics?"\n• **Your Data** — "What's my AI code percentage?"\n• **Concepts** — "What does merge rate mean?"\n\nTry asking me one of these!`,
             timestamp: new Date(),
